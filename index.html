@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نظام المبيعات</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f6b5f">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#14302d;--mute:#5b706d;--line:#cfdcda;--main:#0f6b5f;--on:#fff;--bad:#a8322a}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1b1a;--card:#172725;--ink:#e3efed;--mute:#97aca9;--line:#2c423f;--main:#5cc4b2;--on:#06201c;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Segoe UI",Tahoma,sans-serif}
+header{background:var(--main);color:var(--on);padding:12px 24px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+h1{font-size:22px;margin:0 0 0 auto}
+main{max-width:1100px;margin:auto;padding:20px}
+button,input,select{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer}
+.go{background:var(--main);color:var(--on);border-color:var(--main)}
+header button[aria-pressed=false]{background:transparent;color:var(--on);border-color:transparent}
+form,.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:16px}
+label{display:grid;font-size:14px;color:var(--mute)}
+.wrap{overflow-x:auto;margin-bottom:20px}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:14px;color:var(--mute)}
+h2{font-size:18px}
+.total{font-size:28px;font-weight:700;margin:8px 0 16px}
+#msg{color:var(--bad);min-height:26px}
+[hidden]{display:none!important}
+label{position:relative}
+.sug{position:absolute;top:100%;right:0;min-width:240px;z-index:30;background:var(--card);border:1px solid var(--line);border-radius:6px;max-height:260px;overflow:auto;box-shadow:0 6px 16px #0003}
+.sug div{padding:10px 12px;cursor:pointer;color:var(--ink);border-bottom:1px solid var(--line)}
+.sug div:hover,.sug div:active{background:var(--line)}
+.sug small{color:var(--mute)}
+#bk{margin:0 0 12px;color:var(--mute)}
+#bk.warn{color:var(--bad);font-weight:700}
+#invoice{display:none}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:24px}.cards div{background:var(--card);padding:12px 16px;border-right:4px solid var(--main)}.cards b{display:block;font-size:22px}
+.chart{display:flex;gap:6px;align-items:end;height:200px;direction:ltr}.chart span{flex:1;text-align:center;font-size:12px;display:flex;flex-direction:column;justify-content:end;height:100%}.chart i{background:var(--main);display:block}
+@media print{body.pinv header,body.pinv main{display:none}body.pinv #invoice{display:block;padding:20px}header,form,.bar,#msg,td button{display:none!important}body{background:#fff;color:#000}table{background:#fff}}
+</style>
+</head>
+<body>
+<header>
+<h1>نظام المبيعات</h1>
+<button data-tab="home">الرئيسية</button>
+<button data-tab="sell">المبيعات</button>
+<button data-tab="prod">المنتجات</button>
+<button data-tab="debt">المديونية</button>
+<button data-tab="rep">التقارير</button>
+<button data-tab="data">حفظ البيانات</button>
+</header>
+<div id="invoice"></div>
+<main>
+<div id="msg" role="status"></div>
+
+<section id="home"><p id="bk"></p><div id="dash"></div>
+<h2>منتجات خلصت أو قربت تخلص</h2>
+<div id="short"></div>
+<div class="bar"><button id="scsv">نزّل قائمة النواقص</button></div></section>
+
+<section id="sell">
+<form id="sf">
+<label>اسم العميل (مطلوب للبيع الآجل)<input name="cust"></label>
+<label>التاريخ<input type="date" name="date" required></label>
+<label>كود المنتج<input name="code" required autocomplete="off"></label>
+<label>الكمية<input type="number" name="qty" min="0.01" step="any" value="1" required></label>
+<label>سعر الوحدة<input type="number" name="price" min="0" step="any" required></label>
+<button class="go">سجّل البيع</button>
+</form>
+<p id="hint"></p>
+<h2>الفاتورة الحالية</h2>
+<div id="cur"></div>
+<div class="bar"><label>طريقة الدفع<select id="pm"><option value="cash">نقدي</option><option value="credit">آجل</option></select></label><label id="paidL" hidden>المدفوع الآن (الباقي دين على العميل)<input type="number" id="paid" min="0" step="any"></label></div>
+<p id="payInfo"></p>
+<div class="bar"><button id="pinv">اطبع الفاتورة</button><button id="ninv">فاتورة جديدة</button></div>
+<h2>مبيعات اليوم المختار</h2>
+<div id="dayList"></div>
+</section>
+
+<section id="prod">
+<form id="pf">
+<label>الكود<input name="code" required></label>
+<label>اسم المنتج<input name="name" required></label>
+<label>سعر الشراء<input type="number" name="cost" min="0" step="any"></label>
+<label>سعر البيع<input type="number" name="price" min="0" step="any" required></label>
+<label>الكمية في المخزن<input type="number" name="qty" step="any" required></label>
+<label>نبّهني لما يوصل إلى<input type="number" name="min" min="0" step="any" placeholder="1"></label>
+<button class="go">احفظ المنتج</button>
+</form>
+<div class="bar"><input id="q" placeholder="ابحث بالكود أو الاسم"></div>
+<form id="rf"><label>كود المنتج<input name="code" required></label><label>كمية جديدة وصلت<input type="number" name="qty" min="0.01" step="any" required></label><button>زوّد المخزن</button></form>
+<p id="low"></p>
+<div id="prodList"></div>
+</section>
+
+<section id="debt">
+<div id="dtotal" class="total"></div>
+<div id="dlist"></div>
+<form id="df"><label>العميل<select id="dc" name="cust"></select></label><label>المبلغ المسدّد<input type="number" name="amt" min="0.01" step="any" required></label><label>التاريخ<input type="date" name="date" required></label><button class="go">سجّل تسديد</button></form>
+<div id="dstate"></div>
+</section>
+
+<section id="rep">
+<div class="bar">
+<label>نوع التقرير<select id="type"><option value="day">يومي</option><option value="month">شهري</option><option value="year">سنوي</option><option value="all">كل المبيعات</option></select></label>
+<label>اختر أي يوم داخل الفترة<input type="date" id="rdate"></label>
+<button id="print">اطبع</button>
+<button id="csv">نزّل التقرير لإكسل</button>
+</div>
+<div id="report"></div>
+</section>
+
+<section id="data">
+<div class="bar"><label>اسم المحل (يظهر في الفاتورة)<input id="shop"></label><button id="pcsv">نزّل المخزن لإكسل</button></div>
+<p>البيانات بتتحفظ تلقائيًا داخل المتصفح على الجهاز ده. عشان تنقلها لجهاز تاني أو تحمي نفسك من ضياعها:</p>
+<div class="bar"><button class="go" id="appcopy">نزّل نسخة من البرنامج فيها كل البيانات</button></div>
+<p>الملف ده فيه البرنامج + المنتجات + المبيعات. ابعته للجهاز التاني (واتساب، فلاشة، إيميل) وافتحه هناك وهتلاقي كل حاجة. لو اشتغلت على الجهازين خد دايمًا أحدث نسخة وكمّل عليها، ومتعدّلش على جهازين في نفس الوقت.</p>
+<p id="stamp"></p>
+<div class="bar"><button id="share">شارك نسخة (جيميل / Drive / واتساب)</button></div>
+<h2>حفظ تلقائي على Google Drive</h2>
+<p>النسخة بتتحفظ في مساحة التطبيق الخاصة بيك على Drive (مش بتظهر وسط ملفاتك). على أي جهاز جديد سجّل بنفس الحساب واضغط استرجاع.</p>
+<div class="bar"><label>Client ID من Google Cloud<input id="gid" dir="ltr" placeholder="xxxx.apps.googleusercontent.com"></label>
+<button class="go" id="gsync">احفظ على Drive الآن</button><button id="grest">استرجاع من Drive</button></div>
+<p id="gstat"></p>
+<div class="bar">
+<button id="backup">نزّل نسخة احتياطية (JSON)</button>
+<label>استرجاع نسخة (ملف JSON أو ملف البرنامج) وتستبدل البيانات الحالية<input type="file" id="restore" accept=".json,.html,.htm"></label>
+</div>
+</section>
+</main>
+<script id="seed" type="application/json"></script>
+<script>
+const $=s=>document.querySelector(s), KEY='salesSystemV1';
+let S={products:[],sales:[]}, canSave=true;
+const say=t=>$('#msg').textContent=t;
+const valid=d=>d&&Array.isArray(d.products)&&Array.isArray(d.sales);
+function save(){if(!canSave)return;S.updated=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){say('المتصفح مش بيسمح بالحفظ هنا! نزّل نسخة من البرنامج فيها البيانات الآن.')}}
+let seed=null,loc=null,badLocal=false;
+try{const t=$('#seed').textContent.trim();if(t){const d=JSON.parse(t);if(valid(d))seed=d}}catch(e){}
+try{const r=localStorage.getItem(KEY);if(r){const d=JSON.parse(r);if(!valid(d))throw 0;loc=d}}catch(e){badLocal=true}
+if(seed&&(!loc||(seed.updated||0)>(loc.updated||0))){S=seed;say('تم تحميل البيانات من الملف: '+S.products.length+' منتج و '+S.sales.length+' عملية بيع.');save()}
+else if(loc){S=loc}
+else if(badLocal&&localStorage.getItem(KEY)!==null){canSave=false;say('تعذر قراءة البيانات المحفوظة، ولن يتم الحفظ. استرجع نسخة احتياطية.')}
+const esc=v=>String(v).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const money=n=>(+n).toLocaleString('en',{maximumFractionDigits:2})+' ج.م';
+const sum=(a,f)=>a.reduce((t,x)=>t+f(x),0);
+const val=s=>s.qty*s.price;
+const profit=a=>sum(a.filter(s=>s.cost>0),s=>(s.price-s.cost)*s.qty);
+let cur=null;
+const isLow=p=>p.qty<=(p.min??5);
+const find=c=>S.products.find(p=>p.code===c);
+const table=(h,rows)=>rows.length?'<div class="wrap"><table><tr>'+h.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</table></div>':'<p>لا توجد بيانات بعد.</p>';
+const btn=(a,i,t)=>`<button data-act="${a}" data-i="${esc(i)}">${t}</button>`;
+const salesRows=a=>table(['الفاتورة','التاريخ','الكود','المنتج','الكمية','السعر','الإجمالي','الدفع',''],a.map(s=>[+s.inv||'-',esc(s.date),esc(s.code),esc(s.name),+s.qty,money(s.price),money(val(s)),payTag(s),btn('delSale',s.id,'حذف')]));
+function period(){const t=$('#type').value,d=$('#rdate').value,n={day:10,month:7,year:4,all:0}[t];return S.sales.filter(s=>s.date.startsWith(d.slice(0,n))).sort((a,b)=>a.date.localeCompare(b.date))}
+function group(a,key){const m=new Map;a.forEach(s=>{const k=key(s),g=m.get(k)||{k,s,qty:0,total:0};g.qty+=+s.qty;g.total+=val(s);m.set(k,g)});return[...m.values()]}
+function render(){
+  const day=S.sales.filter(s=>s.date===sf.date.value);
+ $('#dayList').innerHTML='<div class="total">'+money(sum(day,val))+'</div>'+salesRows(day);
+ const q=$('#q').value.trim().toLowerCase();
+ $('#prodList').innerHTML=table(['الكود','المنتج','سعر الشراء','سعر البيع','المخزن',''],S.products.filter(p=>(p.code+' '+p.name).toLowerCase().includes(q)).map(p=>[esc(p.code),esc(p.name),p.cost>0?money(p.cost):'-',money(p.price),isLow(p)?'<b style="color:var(--bad)">'+(+p.qty)+' (قليل)</b>':+p.qty,btn('edit',p.code,'تعديل')+' '+btn('delProd',p.code,'حذف')]));
+ const inv=S.sales.filter(s=>cur&&s.inv===cur);
+ $('#cur').innerHTML=salesRows(inv)+'<p><b>إجمالي الفاتورة: '+money(sum(inv,val))+'</b></p>';
+ const low=S.products.filter(isLow);
+ $('#low').textContent=low.length?'منتجات قربت تخلص: '+low.map(p=>p.name).join('، '):'';
+ const a=period(),t=$('#type').value;
+ const miss=a.filter(s=>!(s.cost>0)).length;
+ let h='<div class="total">إجمالي المبيعات: '+money(sum(a,val))+'</div><div class="total">المكسب: '+money(profit(a))+'</div>'+(miss?'<p>المكسب لا يشمل '+miss+' عملية ليس لها سعر شراء.</p>':'')+'<p>عدد العمليات: '+a.length+'، عدد القطع: '+sum(a,s=>+s.qty)+'</p>';
+ if(t!=='day'){const n=t==='month'?10:t==='year'?7:4;h+='<h2>حسب '+(n===10?'اليوم':n===7?'الشهر':'السنة')+'</h2>'+table(['الفترة','الكمية','الإجمالي'],group(a,s=>s.date.slice(0,n)).map(g=>[esc(g.k),g.qty,money(g.total)]))}
+ h+='<h2>حسب المنتج (الأكثر مبيعًا أولًا)</h2>'+table(['الكود','المنتج','الكمية','الإجمالي'],group(a,s=>s.code).sort((x,y)=>y.total-x.total).map(g=>[esc(g.k),esc(g.s.name),g.qty,money(g.total)]));
+ $('#report').innerHTML=h+'<h2>تفاصيل العمليات</h2>'+salesRows(a);
+}
+const sf=$('#sf').elements, pf=$('#pf').elements;
+const now=new Date(), today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+sf.date.value=$('#rdate').value=today;
+function show(id){document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===id));render()}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{say('');show(b.dataset.tab)});
+sf.code.oninput=()=>{const p=find(sf.code.value.trim());$('#hint').textContent=p?p.name+'، المتاح: '+p.qty:'';if(p)sf.price.value=p.price};
+sf.date.onchange=$('#q').oninput=$('#type').onchange=$('#rdate').onchange=()=>render();
+$('#sf').onsubmit=e=>{e.preventDefault();const p=find(sf.code.value.trim()),qty=+sf.qty.value;
+ if(!p)return say('الكود غير موجود. أضف المنتج أولًا من صفحة المنتجات.');
+ if(qty>p.qty)return say('الكمية غير كافية. المتاح: '+p.qty);
+ if(pm.value==='credit'&&!(sf.cust.value.trim()||(cur&&invs()[cur]||{}).cust))return say('اكتب اسم العميل للبيع الآجل.');
+ p.qty=+(p.qty-qty).toFixed(3);
+ if(!cur)cur=S.next=(S.next||0)+1;
+ S.sales.push({inv:cur,cust:sf.cust.value.trim(),cost:p.cost||0,id:Date.now()+'-'+Math.random().toString(36).slice(2,7),date:sf.date.value,code:p.code,name:p.name,qty,price:+sf.price.value});
+ invs()[cur]={mode:pm.value,paid:+paid.value||0,cust:sf.cust.value.trim()||(invs()[cur]||{}).cust||''};
+ say('');save();sf.code.value=sf.price.value='';sf.qty.value=1;$('#hint').textContent='';render();sf.code.focus()};
+$('#pf').onsubmit=e=>{e.preventDefault();const x={code:pf.code.value.trim(),name:pf.name.value.trim(),price:+pf.price.value,cost:+pf.cost.value,min:pf.min.value===''?5:+pf.min.value,qty:+pf.qty.value};
+ if(!x.code||!x.name)return say('اكتب الكود والاسم.');
+ const p=find(x.code);p?Object.assign(p,x):S.products.push(x);
+ say(p?'تم تعديل المنتج '+x.code:'');save();e.target.reset();render();pf.code.focus()};
+let armed='';
+document.querySelector('main').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const{act,i}=b.dataset;
+ if(act==='edit'){const p=find(i);for(const k of['code','name','cost','price','qty','min'])pf[k].value=p[k]??'';return pf.name.focus()}
+ if(armed!==act+i){armed=act+i;b.textContent='اضغط مرة أخرى للتأكيد';return}
+ if(act==='delProd')S.products=S.products.filter(p=>p.code!==i);
+ else if(act==='delPay')S.pays=pays().filter(x=>x.id!==i);
+ else{const s=S.sales.find(s=>s.id===i),p=find(s.code);if(p)p.qty=+(p.qty+ +s.qty).toFixed(3);S.sales=S.sales.filter(x=>x!==s)}
+ armed='';save();render()});
+function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type||'application/octet-stream'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+const LK='salesSystemLastCopy';
+function copied(){try{localStorage.setItem(LK,String(Date.now()))}catch(e){}}
+function appCopy(){const root=document.documentElement.cloneNode(true),q=x=>root.querySelector(x);
+ ['#dash','#short','#prodList','#cur','#dayList','#report','#invoice','#low','#hint','#msg','#bk','#stamp','#dtotal','#dlist','#dstate','#dc','#payInfo'].forEach(x=>{const el=q(x);if(el)el.innerHTML=''});
+ root.querySelectorAll('.sug').forEach(e=>e.remove());
+ root.querySelectorAll('[hidden]').forEach(e=>e.removeAttribute('hidden'));
+ root.querySelectorAll('[aria-pressed]').forEach(e=>e.removeAttribute('aria-pressed'));
+ q('body').removeAttribute('class');
+ S.updated=Date.now();
+ q('#seed').textContent=JSON.stringify(S).replace(/</g,'\\u003c');
+ return '<!doctype html>\n'+root.outerHTML}
+$('#appcopy').onclick=()=>{save();download('sales-system-'+today+'.html',appCopy(),'text/html');copied();render();say('')};
+$('#backup').onclick=()=>{save();download('sales-backup-'+today+'.json',JSON.stringify(S),'application/json');copied();render()};
+$('#restore').onchange=async e=>{try{let t=await e.target.files[0].text();if(t.trim()[0]==='<'){const m=new DOMParser().parseFromString(t,'text/html').querySelector('#seed');t=m?m.textContent.trim():'';if(!t){e.target.value='';return say('ده ملف البرنامج القديم ومفيهوش بيانات. افتحه ونزّل منه نسخة احتياطية (ملف JSON) وبعدها استرجعها هنا.')}}const d=JSON.parse(t);if(!valid(d))throw 0;S=d;canSave=true;save();render();say('تم استرجاع البيانات.')}catch(x){say('الملف ليس نسخة احتياطية صحيحة.')}e.target.value=''};
+$('#print').onclick=()=>print();
+$('#ninv').onclick=()=>{cur=null;sf.cust.value='';pm.value='cash';paid.value='';render();sf.code.focus()};
+$('#pinv').onclick=()=>{const a=S.sales.filter(s=>cur&&s.inv===cur);if(!a.length)return say('أضف منتجًا للفاتورة أولًا.');
+ const c=sf.cust.value.trim()||a[0].cust;
+ $('#invoice').innerHTML=(S.shop?'<h1>'+esc(S.shop)+'</h1>':'')+'<h2>فاتورة رقم '+cur+'</h2><p>التاريخ: '+esc(a[0].date)+(c?'<br>العميل: '+esc(c):'')+'</p>'+table(['المنتج','الكمية','السعر','الإجمالي'],a.map(s=>[esc(s.name),+s.qty,money(s.price),money(val(s))]))+'<div class="total">الإجمالي: '+money(sum(a,val))+'</div>'+payLine(a,c);
+ document.body.classList.add('pinv');print()};
+onafterprint=()=>document.body.classList.remove('pinv');
+$('#csv').onclick=()=>{const c=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
+ download('sales-report.csv','\ufeff'+[['التاريخ','الكود','المنتج','الكمية','السعر','الإجمالي'],...period().map(s=>[s.date,s.code,s.name,s.qty,s.price,+val(s).toFixed(2)])].map(r=>r.map(c).join(',')).join('\r\n'))};
+const uid=()=>Date.now()+'-'+Math.random().toString(36).slice(2,7);
+const card=(t,v)=>'<div>'+t+'<b>'+v+'</b></div>';
+const sold=d=>S.sales.filter(s=>s.date.startsWith(d));
+const base=render;
+render=function(){base();
+ const mo=today.slice(0,7),y=today.slice(0,4);
+ const months=Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')),tot=months.map(m=>sum(sold(m),val)),max=Math.max(1,...tot);
+ $('#dash').innerHTML='<div class="cards">'+card('مبيعات النهارده',money(sum(sold(today),val)))+card('مبيعات الشهر',money(sum(sold(mo),val)))+card('مبيعات السنة',money(sum(sold(y),val)))+card('مكسب الشهر',money(profit(sold(mo))))+card('قيمة المخزن بسعر الشراء',money(sum(S.products,p=>(p.cost||0)*p.qty)))+card('إجمالي المديونية',money(sum(debts().filter(c=>c.left>0.005),c=>c.left)))+card('منتجات قربت تخلص',S.products.filter(isLow).length)+'</div><h2>مبيعات شهور '+y+'</h2><div class="chart">'+tot.map((v,i)=>'<span title="'+money(v)+'"><i style="height:'+v/max*85+'%"></i>'+(i+1)+'</span>').join('')+'</div>';
+ $('#short').innerHTML=S.products.some(isLow)?table(['الحالة','الكود','المنتج','المتبقي','حد التنبيه'],S.products.filter(isLow).sort((a,b)=>a.qty-b.qty).map(p=>[p.qty<=0?'<b style="color:var(--bad)">خلص</b>':'قرب يخلص',esc(p.code),esc(p.name),+p.qty,+(p.min??5)])):'<p>لا توجد منتجات ناقصة.</p>';
+ $('#shop').value=S.shop||'';
+ let lc=0;try{lc=+localStorage.getItem(LK)||0}catch(e){}
+ const has=S.products.length||S.sales.length,old=Date.now()-lc>864e5;
+ $('#bk').className=has&&old?'warn':'';
+ $('#bk').textContent=!has?'':lc?(old?'تنبيه: آخر نسخة احتياطية نزّلتها كانت '+new Date(lc).toLocaleDateString('ar-EG')+'. نزّل نسخة جديدة من تبويب حفظ البيانات.':'آخر نسخة احتياطية: النهارده.'):'تنبيه: لسه منزّلتش أي نسخة احتياطية. روح تبويب حفظ البيانات ونزّل نسخة.';
+ $('#stamp').textContent=S.updated?'آخر تعديل على البيانات: '+new Date(S.updated).toLocaleString('ar-EG'):'';
+};
+function suggest(input){const box=document.createElement('div');box.className='sug';box.hidden=true;input.parentNode.appendChild(box);
+ const upd=()=>{const v=input.value.trim().toLowerCase(),m=S.products.filter(p=>!v||(p.code+' '+p.name).toLowerCase().includes(v)).slice(0,10);
+  if(!m.length||(m.length===1&&String(m[0].code).toLowerCase()===v)){box.hidden=true;return}
+  box.innerHTML=m.map(p=>'<div data-c="'+esc(p.code)+'">'+esc(p.code)+' - '+esc(p.name)+' <small>('+(+p.qty)+')</small></div>').join('');box.hidden=false};
+ input.addEventListener('input',upd);input.addEventListener('focus',upd);input.addEventListener('blur',()=>setTimeout(()=>box.hidden=true,150));
+ box.addEventListener('mousedown',e=>{e.preventDefault();const d=e.target.closest('[data-c]');if(!d)return;input.value=d.dataset.c;box.hidden=true;input.dispatchEvent(new Event('input'))})}
+suggest(sf.code);suggest($('#rf').elements.code);
+$('#rf').onsubmit=e=>{e.preventDefault();const f=e.target.elements,p=find(f.code.value.trim());if(!p)return say('الكود غير موجود.');p.qty=+(p.qty+ +f.qty.value).toFixed(3);say('المخزن دلوقتي: '+p.qty);save();e.target.reset();render()};
+$('#shop').onchange=e=>{S.shop=e.target.value.trim();save()};
+$('#pcsv').onclick=()=>download('stock.csv','\ufeff'+[['الكود','المنتج','سعر الشراء','سعر البيع','الكمية'],...S.products.map(p=>[p.code,p.name,p.cost||'',p.price,p.qty])].map(r=>r.map(v=>'"'+String(v).replace(/^(?=[=+\-@])/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n'));
+$('#scsv').onclick=()=>download('shortage.csv','\ufeff'+[['الكود','المنتج','المتبقي'],...S.products.filter(isLow).map(p=>[p.code,p.name,p.qty])].map(r=>r.map(v=>'"'+String(v).replace(/^(?=[=+\-@])/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n'));
+
+
+const invs=()=>S.invs||(S.invs={}),pays=()=>S.pays||(S.pays=[]);
+const pm=$('#pm'),paid=$('#paid');
+const payTag=s=>(invs()[s.inv]||{}).mode==='credit'?'آجل':'نقدي';
+const invTotal=i=>sum(S.sales.filter(s=>s.inv===i),val);
+function debts(){const m=new Map,get=n=>{const k=n.trim().toLowerCase();if(!m.has(k))m.set(k,{name:n.trim(),owed:0,paid:0,invs:[]});return m.get(k)};
+ for(const[k,v]of Object.entries(invs())){const i=+k,ls=S.sales.filter(s=>s.inv===i);if(v.mode!=='credit'||!(v.cust||'').trim()||!ls.length)continue;
+  const t=sum(ls,val),p=Math.min(+v.paid||0,t),c=get(v.cust);c.owed+=t-p;c.invs.push({inv:i,date:ls[0].date,total:t,paid:p})}
+ pays().forEach(x=>{get(x.cust).paid+=+x.amount});
+ return[...m.values()].map(c=>({...c,left:c.owed-c.paid}))}
+function payLine(a,c){const v=invs()[cur]||{};if(v.mode!=='credit')return'<p>طريقة الدفع: نقدي</p>';
+ const t=sum(a,val),p=Math.min(+v.paid||0,t),d=debts().find(x=>x.name.toLowerCase()===(v.cust||c||'').trim().toLowerCase());
+ return'<p>طريقة الدفع: آجل<br>المدفوع: '+money(p)+'<br>المتبقي على العميل: '+money(t-p)+(d?'<br>إجمالي مديونية العميل: '+money(d.left):'')+'</p>'}
+function payInfo(){const t=cur?invTotal(cur):0;$('#paidL').hidden=pm.value!=='credit';
+ if(pm.value==='credit'){const p=Math.min(+paid.value||0,t);$('#payInfo').innerHTML='الإجمالي '+money(t)+' | المدفوع '+money(p)+' | <b>المتبقي على العميل '+money(t-p)+'</b>'}else $('#payInfo').textContent=''}
+pm.onchange=paid.oninput=()=>{if(pm.value==='credit'&&cur&&!(sf.cust.value.trim()||(invs()[cur]||{}).cust)){pm.value='cash';return say('اكتب اسم العميل الأول.')}
+ if(cur){invs()[cur]={mode:pm.value,paid:+paid.value||0,cust:sf.cust.value.trim()||(invs()[cur]||{}).cust||''};save()}render()};
+function debtRender(){const open=debts().filter(c=>c.left>0.005).sort((a,b)=>b.left-a.left),sel=$('#dc').value;
+ $('#dtotal').textContent='إجمالي المديونية: '+money(sum(open,c=>c.left));
+ $('#dlist').innerHTML=table(['العميل','المتبقي',''],open.map(c=>[esc(c.name),money(c.left),'<button data-pick="'+esc(c.name)+'">كشف حساب / تسديد</button>']));
+ $('#dc').innerHTML=open.map(c=>'<option>'+esc(c.name)+'</option>').join('');if(open.some(c=>c.name===sel))$('#dc').value=sel;
+ const c=open.find(x=>x.name===$('#dc').value);
+ $('#dstate').innerHTML=c?'<h2>كشف حساب '+esc(c.name)+'</h2>'+table(['الفاتورة','التاريخ','الإجمالي','المدفوع','المتبقي'],c.invs.map(x=>[x.inv,esc(x.date),money(x.total),money(x.paid),money(x.total-x.paid)]))+'<h2>التسديدات</h2>'+table(['التاريخ','المبلغ',''],pays().filter(x=>x.cust.trim().toLowerCase()===c.name.toLowerCase()).map(x=>[esc(x.date),money(x.amount),btn('delPay',x.id,'حذف')]))+'<div class="total">المتبقي: '+money(c.left)+'</div>':''}
+$('#dlist').onclick=e=>{const b=e.target.closest('[data-pick]');if(b){$('#dc').value=b.dataset.pick;render();$('#df').scrollIntoView()}};
+$('#df').elements.date.value=today;
+$('#df').onsubmit=e=>{e.preventDefault();const f=e.target.elements,amt=+f.amt.value,c=debts().find(x=>x.name===f.cust.value);
+ if(!c)return say('اختار العميل.');if(!(amt>0))return say('اكتب مبلغ صحيح.');
+ if(amt>c.left+.005)return say('المبلغ أكبر من المديونية ('+money(c.left)+').');
+ pays().push({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),cust:c.name,date:f.date.value,amount:amt});say('');save();f.amt.value='';render()};
+const base3=render;render=function(){base3();debtRender();payInfo()};
+const CK='salesSystemClientId',DK='salesSystemDriveAt';let tok=null,tokExp=0,at;
+const cid=()=>{try{return localStorage.getItem(CK)||''}catch(e){return ''}};
+$('#gid').value=cid();$('#gid').onchange=e=>{try{localStorage.setItem(CK,e.target.value.trim())}catch(x){}tok=null};
+function gtoken(){return new Promise((ok,no)=>{if(tok&&Date.now()<tokExp)return ok(tok);
+ if(!cid())return no('اكتب الـ Client ID الأول.');
+ if(!window.google||!google.accounts)return no('محتاج نت عشان يتحمّل تسجيل جوجل.');
+ google.accounts.oauth2.initTokenClient({client_id:cid(),scope:'https://www.googleapis.com/auth/drive.appdata',
+  callback:r=>{if(r.error)return no(r.error);tok=r.access_token;tokExp=Date.now()+(r.expires_in-60)*1e3;ok(tok)},
+  error_callback:e=>no(e.type||'فشل تسجيل الدخول')}).requestAccessToken({prompt:''})})}
+async function gf(u,o={}){const t=await gtoken(),r=await fetch(u,{...o,headers:{...(o.headers||{}),Authorization:'Bearer '+t}});if(!r.ok)throw'خطأ من جوجل ('+r.status+')';return r}
+async function fid(){const r=await gf('https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=files(id)&q='+encodeURIComponent("name='sales-data.json'"));return((await r.json()).files[0]||{}).id}
+async function push(){const body=JSON.stringify(S),id=await fid();
+ if(id)await gf('https://www.googleapis.com/upload/drive/v3/files/'+id+'?uploadType=media',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+ else{const b='b'+Date.now();await gf('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+b},body:'--'+b+'\r\nContent-Type: application/json\r\n\r\n'+JSON.stringify({name:'sales-data.json',parents:['appDataFolder']})+'\r\n--'+b+'\r\nContent-Type: application/json\r\n\r\n'+body+'\r\n--'+b+'--'})}
+ try{localStorage.setItem(DK,String(Date.now()))}catch(e){}gstat()}
+function gstat(){let t=0;try{t=+localStorage.getItem(DK)||0}catch(e){}$('#gstat').textContent=t?'آخر حفظ على Drive: '+new Date(t).toLocaleString('ar-EG'):''}
+$('#gsync').onclick=async()=>{try{say('');await push();say('تم الحفظ على Drive.')}catch(e){say(String(e))}};
+$('#grest').onclick=async()=>{try{const id=await fid();if(!id)return say('مفيش نسخة على Drive لسه.');
+ const d=await(await gf('https://www.googleapis.com/drive/v3/files/'+id+'?alt=media')).json();if(!valid(d))return say('النسخة على Drive تالفة.');
+ if(!confirm('هتستبدل البيانات الحالية ('+S.products.length+' منتج) بنسخة Drive ('+d.products.length+' منتج). تكمّل؟'))return;
+ S=d;canSave=true;save();render();say('تم الاسترجاع من Drive.')}catch(e){say(String(e))}};
+const _save=save;save=function(){_save();if(cid()&&tok&&Date.now()<tokExp){clearTimeout(at);at=setTimeout(()=>push().catch(()=>{}),3000)}};
+$('#share').onclick=async()=>{const f=new File([JSON.stringify(S)],'sales-backup-'+today+'.json',{type:'application/json'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'نسخة نظام المبيعات'});copied();render()}catch(e){}}
+ else say('المشاركة مش مدعومة هنا. استخدم زر النسخة الاحتياطية.')};
+gstat();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js');
+show('home');
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>
